@@ -10,14 +10,14 @@ description: 키워드 하나로 네이버 블로그 글을 끝까지 뽑는 스
   Do NOT use for:  유튜브 대본(→ evan-youtube-script-writer), 쓰레드(→ threads-writer),
   한국어→일본어 번역(→ translate-ko-ja), 고객 조사만 단독(→ painpoint-research),
   대표 목소리 추출(→ brand-voice-builder).
-version: 1.6.0
+version: 1.7.0
 user-invocable: true
 disable-model-invocation: false
 allowed-tools: Read, Write, Edit, Glob, Grep, AskUserQuestion, WebSearch, Task
 argument-hint: "[키워드 또는 주제] (없으면 물어봄)"
 metadata:
   author: 이토록 멋진 마케팅
-  version: 1.6.0
+  version: 1.7.0
   category: content
   tags: [blog, naver, copywriting, hook, painpoint]
 ---
@@ -51,6 +51,7 @@ metadata:
 | [BODY_GUIDE.md](BODY_GUIDE.md) | 본문 5블록 골격 + 네이버 노출 가이드 | Phase 5·6 |
 | [병원글_구조.md](병원글_구조.md) | 병원 블로그 글 뼈대(섹션 비유·사례형·마무리). 글 시작 형식은 HOOK_BANK §5가 우선 | 업종=의료면 Phase 5 |
 | [REVIEW_RUBRIC.md](REVIEW_RUBRIC.md) | 7관문 자가검수 + 자동FAIL | Phase 5.5 |
+| [HOSPITAL_START.md](HOSPITAL_START.md) | 처음 쓰는 병원: 5개 질문 → `templates/`로 병원 폴더(_sources·원고작성규칙·글쓰기기준·키워드목록) 만들기 → 첫 글 | Phase 0 (병원 폴더 없을 때) |
 | [UPDATE.md](UPDATE.md) | 깃허브 설치본의 새 버전 확인·받기 (하루 1번, 대표 승인 후) | Phase 0 |
 | [KEYWORD_ADD.md](KEYWORD_ADD.md) | 대표가 목록에 없는 키워드를 줄 때: 중복 확인 → 키워드마스터 실측(크롬 확장 있을 때) or 측정 대기 → 목록·정본에_올릴_키워드에 한 줄 | 🔴 C1 전(새 키워드 받은 즉시) |
 | [PUBLISH_PREP.md](PUBLISH_PREP.md) | 발행 준비: 사진(Unsplash·원장님 사진 창고)·컨펌 페이지(tools/confirm_page)·어사이드 지시문. 병원 `_sources.md`의 `발행 준비:` 값으로 켜고 끔 | Phase 8 (원고 OK 뒤) |
@@ -101,10 +102,10 @@ metadata:
   ├ 🔄 업데이트 확인 (이 스킬 폴더에 `.git`이 있을 때만, 하루 1번): UPDATE.md 절차. 새 버전이 있으면 「새 버전이 있어요. 받을까요?」 → 대표 OK면 받기. 실패하면 조용히 넘어가고 글쓰기는 계속
   ├ 🔴 병원이면 맨 먼저 _sources.md 「글쓰기 기준」 줄의 글쓰기기준.md 읽기.
   │   그 병원 말투·고친 표현·의료광고(효과 문장·사례)·타깃·이름 표기·블로그 형식은 거기에만 있다 = 목소리DNA보다 우선.
-  │   기준 파일이 없는 병원 → `clients/_병원공통_글쓰기기준.md`. 대비쌍.md는 원자료로 계속 참고·누적.
+  │   기준 파일이 없는 병원 → 스킬의 `templates/병원공통_글쓰기기준.md`. 대비쌍.md는 원자료로 계속 참고·누적.
   ├ clients/[대표]/ or _sources.md Glob
   │   ├ 있음(기존 대표) → 가치관-지식·목소리DNA·대비쌍·사업팩트·정의서·발행기록 로드 → 2회차+ 흐름
-  │   └ 없음(신규) → ⬇️ 최초 온보딩
+  │   └ 없음(신규) → 🔴 병원·의료면 HOSPITAL_START.md (5개 질문 → 병원 폴더 틀 → 바로 첫 글) / 그 밖은 ⬇️ 최초 온보딩
   ├ 🔴 목소리DNA 없음 → 중단 ❌. **중립 톤으로 시작**, 대표 수정본·대비쌍으로 학습 (말투는 안 물음)
   ├ 🔴 발행기록에 '대기'(최종본 못 받은 글) 있으면 → "지난 글 최종본 있으세요?" 1회만 묻고 §4.1~4.2 처리
   ├ 🔴 고객 실제 목소리 지도(원문 모음 + 성공·실패) 있으면 = 최우선 소스. 주제·타깃·제목·글 시작·공감 전에 원문까지 읽는다 (PROFILE_SYSTEM §4.5)
@@ -280,6 +281,7 @@ Phase 8. 발행 준비  →  🔴 PUBLISH_PREP.md를 직접 열고 진행 (병�
 
 | 버전 | 날짜 | 내용 |
 |---|---|---|
+| 1.7.0 | 2026-12-10 | 다른 병원도 스킬만으로 시작 가능하게(오너 지시): HOSPITAL_START.md + templates/(_sources·원고작성규칙·키워드목록, 배포판엔 병원공통_글쓰기기준 포함). 업데이트 확인 UPDATE.md. |
 | 1.6.0 | 2026-12-10 | 새 키워드 처리 KEYWORD_ADD.md 신설(오너 결정: 현장 측정 + 정본에 올리기 + 업데이트로 내려받기). 병원 `_sources.md` `키워드 정본:` 컨펌 DB/목록 파일. PUBLISH_PREP 1-2에 사진 창고 위치 모를 때 1회 요청 규칙. |
 | 1.5.0 | 2026-12-10 | Phase 8 발행 준비 신설(오너 지시): PUBLISH_PREP.md — 사진 준비(원장님 사진 창고·Unsplash 무료·출처.txt·재사용 금지)·컨펌 페이지(tools/confirm_page: 원고 마커 → 모바일 블로그 모양, [확인] 노란 상자)·어사이드 지시문(컨펌 뒤에만, 채팅창 출력). 병원 `_sources.md` `발행 준비:` 전부/사진/끔. |
 | 1.4.0 | 2026-12-10 | 제목 만들기를 성공·실패 카피법(성실카 v7)으로 교체(오너 지시). COPY_METHOD.md 신설: 회복형/성장형 → 결과(성실지 원문, 성공 3계단) + 기본 틀 7 + 강화(숫자·조건·신뢰) + 심화 7. 제목 후보는 결과·틀·강화 표로 제시. 레버×재료 표는 참고용으로 내림. 12-09 「허리디스크 터짐 수술」 작업을 실제 예로 수록. |
