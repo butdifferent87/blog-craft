@@ -7,7 +7,7 @@ description: 키워드 하나로 네이버 블로그 글을 끝까지 뽑는 스
   트리거: 블로그 써줘, 블로그 작성, 블로그 글, 블로그 초안, 키워드 블로그, 제목 뽑아줘,
   제목 추천, 첫문장 추천, 후킹 제목, 사업 블로그, 마케팅 글, 네이버 블로그, 상위노출 글,
   글감 추천, 다음 글 뭐 쓰지, blog write, blog post, naver blog, SEO title, hook line.
-  Do NOT use for:  유튜브 대본(→ evan-youtube-script-writer), 쓰레드(→ threads-writer),
+  Do NOT use for:  유튜브 대본(→ youtube-craft), 쓰레드(→ threads-writer),
   한국어→일본어 번역(→ translate-ko-ja), 고객 조사만 단독(→ painpoint-research),
   대표 목소리 추출(→ brand-voice-builder).
 version: 1.7.0
