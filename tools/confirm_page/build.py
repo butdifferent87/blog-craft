@@ -10,7 +10,7 @@
   제목: / 카테고리: / 태그 후보: / 영상: / 대본 기반 여부:   (머리 정보 — 제목·카테고리만 화면에)
   [도입 따옴표] … [/도입 따옴표]                         → 가운데 따옴표 상자
   ■ 소제목                                              → 소제목
-  [사진 _NN]                                            → 사진폴더의 *_NN.jpg
+  [사진 _NN] / [사진 _NN | 설명: 캡션]                    → 사진폴더의 *_NN.jpg (+ 사진 아래 캡션)
   [원장님 사진]                                          → 첫 번째 = 원장님_프로필.jpg, 두 번째 = 원장님_마무리.jpg (없으면 프로필)
   [소개박스: 이름]                                       → --rules 파일의 「[소개박스: 이름]」 바로 아래 ``` 블록
   [그림: 설명 / URL]                                     → 점선 빈칸 (그림 자리)
@@ -79,10 +79,11 @@ def main():
             body.append("<p>" + "<br>".join(esc(x) for x in para) + "</p>")
             para.clear()
 
-    def photo(path, alt=""):
+    def photo(path, alt="", cap=""):
         name = os.path.basename(path)
         shutil.copy(path, os.path.join(a.out, "img", name))
-        return f'<figure class="ph"><img src="img/{esc(name)}" alt="{esc(alt)}" loading="lazy"></figure>'
+        fc = f'<figcaption>{esc(cap)}</figcaption>' if cap else ""
+        return f'<figure class="ph"><img src="img/{esc(name)}" alt="{esc(alt)}" loading="lazy">{fc}</figure>'
 
     for raw in src:
         s = raw.strip()
@@ -104,12 +105,12 @@ def main():
             flush(); continue
         if s.startswith("■"):
             flush(); body.append(f"<h2>{esc(s.lstrip('■ ').strip())}</h2>"); continue
-        m = re.match(r"^\[사진 _(\d+)\]$", s)
+        m = re.match(r"^\[사진 _(\d+)(?:\s*\|\s*설명:\s*(.*?))?\]$", s)
         if m:
             flush()
             hits = sorted(glob.glob(os.path.join(a.photos, f"*_{m.group(1)}.jpg")))
             if hits:
-                body.append(photo(hits[0]))
+                body.append(photo(hits[0], cap=(m.group(2) or "").strip()))
             else:
                 warn.append(f"사진 _{m.group(1)} 파일 없음")
                 body.append(f'<div class="slot">사진 _{esc(m.group(1))} (파일 없음)</div>')
