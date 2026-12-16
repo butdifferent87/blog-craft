@@ -10,7 +10,7 @@ description: 키워드 하나로 네이버 블로그 글을 끝까지 뽑는 스
   Do NOT use for:  유튜브 대본(→ youtube-craft), 쓰레드(→ threads-writer),
   한국어→일본어 번역(→ translate-ko-ja), 고객 조사만 단독(→ painpoint-research),
   대표 목소리 추출(→ brand-voice-builder).
-version: 1.9.0
+version: 1.10.0
 user-invocable: true
 disable-model-invocation: false
 allowed-tools: Read, Write, Edit, Glob, Grep, AskUserQuestion, WebSearch, Task
@@ -54,6 +54,7 @@ metadata:
 | [HOSPITAL_START.md](HOSPITAL_START.md) | 처음 쓰는 병원: 5개 질문 → `templates/`로 병원 폴더(_sources·원고작성규칙·글쓰기기준·키워드목록) 만들기 → 첫 글 | Phase 0 (병원 폴더 없을 때) |
 | [UPDATE.md](UPDATE.md) | 깃허브 설치본의 새 버전 확인·받기 (하루 1번, 대표 승인 후) | Phase 0 |
 | [KEYWORD_ADD.md](KEYWORD_ADD.md) | 대표가 목록에 없는 키워드를 줄 때: 중복 확인 → 키워드마스터 실측(크롬 확장 있을 때) or 측정 대기 → 목록·정본에_올릴_키워드에 한 줄 | 🔴 C1 전(새 키워드 받은 즉시) |
+| [ASIDE_PROMPT.md](ASIDE_PROMPT.md) | 어사이드 입력 프롬프트 틀 (모든 병원 공용, 병원 이름·블로그 주소·강조색만 병원 파일에서) | Phase 8 §3 |
 | [PUBLISH_PREP.md](PUBLISH_PREP.md) | 발행 준비: 사진(Unsplash·원장님 사진 창고)·컨펌 페이지(tools/confirm_page)·어사이드 지시문. 병원 `_sources.md`의 `발행 준비:` 값으로 켜고 끔 | Phase 8 (원고 OK 뒤) |
 
 ## 데이터 위치 (설정 가능)
@@ -195,7 +196,7 @@ Phase 7. 누적  →  PROFILE_SYSTEM.md §4
 Phase 8. 발행 준비  →  🔴 PUBLISH_PREP.md를 직접 열고 진행 (병원 `_sources.md`의 `발행 준비:` 값: 전부 / 사진+지시문 / 사진 / 끔)
   ├ 사진: 원장님 사진 창고 + 섹션별 Unsplash 무료 사진 → 글 폴더·`키워드_NN.jpg`·출처.txt
   ├ 컨펌 페이지: 원고에 [확인] 상자 → tools/confirm_page/build.py → 아티팩트 게시 → 발행기록 「컨펌 대기」
-  └ 🔴 컨펌 끝난 뒤에만: [확인] 표시 지우고 병원 어사이드 지시문 틀로 채팅창 출력 → 「어사이드 전달」
+  └ 🔴 컨펌 끝난 뒤에만: [확인] 표시 지우고 스킬 ASIDE_PROMPT.md 틀로 채팅창 출력 → 「어사이드 전달」
   (Phase 7 누적은 최종본이 나온 뒤라 Phase 8보다 늦게 끝나도 된다)
 
 ──── [기존 대표] 2회차+ ────
@@ -297,6 +298,7 @@ Phase 8. 발행 준비  →  🔴 PUBLISH_PREP.md를 직접 열고 진행 (병�
 
 | 버전 | 날짜 | 내용 |
 |---|---|---|
+| 1.10.0 | 2026-12-16 | 어사이드 입력 프롬프트 틀을 스킬로 옮김(오너 지시): ASIDE_PROMPT.md 하나를 모든 병원이 같이 씀. 병원마다 다른 칸(이름·블로그 주소·강조색)만 병원 파일에서. |
 | 1.9.0 | 2026-12-16 | 발행 준비에 `사진+지시문` 추가(오너 지시): 원장님이 직접 쓰고 어사이드로 올릴 때 — 사진 → 어사이드 지시문, 컨펌 페이지 없음. |
 | 1.8.0 | 2026-12-15 | 지도 반영을 대표가 매번 검사하던 문제 해결(오너 지시): 타깃 고른 직후 「재료표」(성실지 원문 8~12개, 번호 포함)를 먼저 보여 주고 모든 재료를 거기서만 가져옴. 제목·글 시작·본문 섹션마다 근거 줄(`[근거: …]`). 컨펌 도구 build.py가 근거 없는 섹션이 있으면 페이지를 만들지 않고 멈춤. 한 편 = 한 세션 권장. |
 | 1.7.0 | 2026-12-10 | 다른 병원도 스킬만으로 시작 가능하게(오너 지시): HOSPITAL_START.md + templates/(_sources·원고작성규칙·키워드목록, 배포판엔 병원공통_글쓰기기준 포함). 업데이트 확인 UPDATE.md. |
