@@ -18,7 +18,13 @@
   ---                                                   → 구분선
   [본문 끝]                                              → 여기서 끝
   [확인: 메모] … [/확인]   (컨펌 전용)                    → 노란 상자. 🔴 어사이드 원고에서는 마커 두 줄을 지운다
+  [근거: 성실지 0013·0028 / 원장님 12-15 답]              → 화면엔 안 그림. 검사만 (아래)
+  [강조]문장[/강조]   (한 줄 안에서)                       → 굵게 + 강조색. 색은 --rules 파일의 「강조색: #RRGGBB」 줄 (없으면 굵게만)
 그 밖의 줄 = 본문. 빈 줄로 문단을 나눈다.
+
+🔴 근거 검사 (SKILL 「근거 줄」, 2026-12-15): 도입(첫 ■ 앞)과 ■ 섹션마다 [근거: …]가 있어야 한다.
+  「없음」뿐이면 실패. 지도가 있는 병원(기본)은 도입·첫 ■ 섹션 근거에 「성실지 + 번호」가 있어야 한다.
+  하나라도 어기면 페이지를 만들지 않고 멈춘다(종료 코드 2). 지도가 없는 병원만 --no-map.
 """
 import argparse, glob, html, os, re, shutil, sys
 
@@ -27,6 +33,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def esc(s):
     return html.escape(s, quote=True)
+
+
+def em_color(rules_path):
+    if not rules_path or not os.path.exists(rules_path):
+        return ""
+    m = re.search(r"강조색:\s*(#[0-9A-Fa-f]{6})", open(rules_path, encoding="utf-8").read())
+    return m.group(1) if m else ""
 
 
 def intro_boxes(rules_path):
@@ -63,16 +76,24 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--by", required=True)
     ap.add_argument("--rules")
+    ap.add_argument("--no-map", action="store_true", help="고객 목소리 지도가 없는 병원: 성실지 번호 검사 생략")
     a = ap.parse_args()
 
     src = open(a.manuscript, encoding="utf-8").read().splitlines()
     boxes = intro_boxes(a.rules)
+    emc = em_color(a.rules)
+    em_open = f'<b style="color:{emc}">' if emc else "<b>"
+
+    def esc(s):  # 본문 escape + [강조] 표시를 굵은 강조색으로
+        return html.escape(s, quote=True).replace("[강조]", em_open).replace("[/강조]", "</b>")
     os.makedirs(os.path.join(a.out, "img"), exist_ok=True)
 
     meta, body, para, warn = {}, [], [], []
     doc_n = 0
     in_quote = False
     pending_lk = None
+    sections = [{"name": "도입", "refs": []}]  # 근거 검사용
+    closing = False  # --- 뒤(맺음)는 검사 안 함
 
     def flush():
         if para:
@@ -103,7 +124,14 @@ def main():
             continue
         if not s:
             flush(); continue
+        m = re.match(r"^\[근거:\s*(.*)\]$", s)
+        if m:
+            flush()
+            if not closing:
+                sections[-1]["refs"].append(m.group(1).strip())
+            continue
         if s.startswith("■"):
+            sections.append({"name": s.lstrip("■ ").strip(), "refs": []})
             flush(); body.append(f"<h2>{esc(s.lstrip('■ ').strip())}</h2>"); continue
         m = re.match(r"^\[사진 _(\d+)(?:\s*\|\s*설명:\s*(.*?))?\]$", s)
         if m:
@@ -144,6 +172,7 @@ def main():
         if s == "[/확인]":
             flush(); body.append("</div>"); continue
         if s == "---":
+            closing = True
             flush(); body.append("<hr>"); continue
         if s.startswith("▼"):
             flush(); pending_lk = s; continue
@@ -165,6 +194,20 @@ def main():
             flush(); continue  # 형식 표시용 마커는 화면에 안 씀
         para.append(s)
     flush()
+
+    errs = []
+    for i, sec in enumerate(sections):
+        refs = [r for r in sec["refs"] if r and r != "없음"]
+        if not refs:
+            why = "「없음」만 있음" if sec["refs"] else "근거 줄 없음"
+            errs.append(f"「{sec['name']}」 — {why}")
+        elif not a.no_map and i <= 1 and not any(re.search(r"성실지[^\d]*\d", r) for r in refs):
+            errs.append(f"「{sec['name']}」 — 공감·문제 자리인데 성실지 번호 없음")
+    if errs:
+        print("❌ 근거 검사 실패 — 페이지를 만들지 않았어요. 아래 섹션에 [근거: …]를 채우세요:")
+        for e in errs:
+            print("  -", e)
+        sys.exit(2)
 
     title = meta.get("제목", "(제목 없음)")
     tpl = open(os.path.join(HERE, "tpl.html"), encoding="utf-8").read()
