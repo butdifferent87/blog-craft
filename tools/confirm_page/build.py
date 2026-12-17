@@ -25,6 +25,7 @@
 🔴 근거 검사 (SKILL 「근거 줄」, 2026-12-15): 도입(첫 ■ 앞)과 ■ 섹션마다 [근거: …]가 있어야 한다.
   「없음」뿐이면 실패. 지도가 있는 병원(기본)은 도입·첫 ■ 섹션 근거에 「성실지 + 번호」가 있어야 한다.
   하나라도 어기면 페이지를 만들지 않고 멈춘다(종료 코드 2). 지도가 없는 병원만 --no-map.
+🔴 도입 틀 검사 (2026-12-17): --rules 파일에 [도입 따옴표] 틀이 있으면 원고 본문 첫 줄이 [도입 따옴표]여야 한다. 아니면 같은 방식으로 멈춘다.
 """
 import argparse, glob, html, os, re, shutil, sys
 
@@ -94,6 +95,7 @@ def main():
     pending_lk = None
     sections = [{"name": "도입", "refs": []}]  # 근거 검사용
     closing = False  # --- 뒤(맺음)는 검사 안 함
+    first_line = None  # 도입 틀 검사용 (머리 정보 다음 첫 줄)
 
     def flush():
         if para:
@@ -114,6 +116,8 @@ def main():
             continue
         if s == "[본문 끝]":
             break
+        if first_line is None and s and not s.startswith("[확인"):  # 컨펌용 확인 상자는 건너뜀
+            first_line = s
         if s == "[도입 따옴표]":
             flush(); in_quote = True; body.append('<blockquote class="q">'); continue
         if s == "[/도입 따옴표]":
@@ -121,6 +125,8 @@ def main():
         if in_quote:
             if s:
                 body.append(f"<p>{esc(s)}</p>")
+            elif body and not body[-1].startswith("<blockquote"):
+                body.append('<p style="height:14px"></p>')  # 따옴표 묶음 사이 빈 줄 (2026-12-17 오너: 한 사람 말 = 2줄 묶음)
             continue
         if not s:
             flush(); continue
@@ -196,6 +202,10 @@ def main():
     flush()
 
     errs = []
+    # 도입 틀 검사 (2026-12-17 오너): 규칙 파일에 [도입 따옴표] 틀이 있으면 원고는 그걸로 시작해야 한다
+    if a.rules and os.path.exists(a.rules) and "[도입 따옴표]" in open(a.rules, encoding="utf-8").read():
+        if first_line != "[도입 따옴표]":
+            errs.append(f"「도입」 — 병원 규칙상 환자 말 [도입 따옴표]가 맨 앞이어야 하는데 「{(first_line or '')[:30]}」로 시작함")
     for i, sec in enumerate(sections):
         refs = [r for r in sec["refs"] if r and r != "없음"]
         if not refs:
@@ -204,7 +214,7 @@ def main():
         elif not a.no_map and i <= 1 and not any(re.search(r"성실지[^\d]*\d", r) for r in refs):
             errs.append(f"「{sec['name']}」 — 공감·문제 자리인데 성실지 번호 없음")
     if errs:
-        print("❌ 근거 검사 실패 — 페이지를 만들지 않았어요. 아래 섹션에 [근거: …]를 채우세요:")
+        print("❌ 원고 검사 실패 — 페이지를 만들지 않았어요. 아래를 고치세요 (근거 줄·도입 틀):")
         for e in errs:
             print("  -", e)
         sys.exit(2)
