@@ -49,14 +49,146 @@ a.card:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
 .chk{background:var(--note);border-left:4px solid var(--noteInk);border-radius:4px;padding:14px 16px 2px;margin:0 0 22px}
 .chk-h{font-size:13px;font-weight:700;color:var(--noteInk);margin-bottom:8px;line-height:1.5}
 .chk p{margin:0 0 14px}
+.ref{display:none}
+.q p.sp{height:14px}
+.wrap{--em:__EMC__}
+.wrap b,.wrap strong{font-weight:700;color:var(--em)}
+.intro b{color:inherit}
+/* 편집 모드 (2026-12-18 오너: 컨펌 페이지에서 바로 고치기) */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:10px max(12px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:640px;margin:0 auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--ivory);color:var(--ink);cursor:pointer}
+.bar button.pri{background:var(--navy);color:var(--paper);border-color:var(--navy)}
+.bar button:disabled{opacity:.45;cursor:default}
+.bar .st{font-size:13px;color:var(--mute);flex:1 1 140px;line-height:1.4}
+body.editing .wrap{outline:2px dashed var(--line);outline-offset:-6px}
+body.editing [contenteditable="false"]{opacity:.85}
+.wrap:focus{outline:none}
+.foot{padding-bottom:120px}
 </style>
-<div class="note"><div class="in"><b>원장님 검토용 미리보기입니다.</b> 아직 발행 전 원고이고, 실제 네이버 블로그에 올라갈 모습과 순서를 그대로 옮겼어요. 노란 상자는 원장님 확인이 필요한 부분이에요. 고치실 문장이 있으면 편하게 말씀해 주세요.</div></div>
-<article class="wrap">
+<div class="note"><div class="in"><b>원장님 검토용 미리보기입니다.</b> 아직 발행 전 원고이고, 실제 네이버 블로그에 올라갈 모습과 순서를 그대로 옮겼어요. 노란 상자는 원장님 확인이 필요한 부분이에요. 아래 「수정하기」를 누르면 글을 바로 고칠 수 있어요 — 엔터는 새 문단, 「줄 바꾸기」는 빈 줄 없이 줄만 바꿔요. 글자를 고르고 「강조」를 누르면 파란 굵은 글씨가 되고, 다시 누르면 풀려요.</div></div>
+<article class="wrap" id="doc">
 <div class="meta">__CATEGORY__</div>
 <h1>__TITLE__</h1>
 <div class="by"><b>__BY__</b><span>· 발행 전 초안</span></div>
 __BODY__
 </article>
+<div class="bar" id="bar"><div class="in">
+<button id="b-edit" class="pri" type="button">수정하기</button>
+<button id="b-em" type="button" hidden>강조</button>
+<button id="b-br" type="button" hidden>줄 바꾸기</button>
+<button id="b-save" class="pri" type="button" hidden>저장</button>
+<button id="b-drop" type="button" hidden>고친 것 버리기</button>
+<span class="st" id="st" aria-live="polite"></span>
+</div></div>
+<script type="application/json" id="src-meta">__META__</script>
+<script>
+(function(){
+var BUILD="__BUILD__";
+var doc=document.getElementById('doc'), st=document.getElementById('st');
+var bEdit=document.getElementById('b-edit'), bEm=document.getElementById('b-em'), bBr=document.getElementById('b-br'), bSave=document.getElementById('b-save'), bDrop=document.getElementById('b-drop');
+var META={}; try{META=JSON.parse(document.getElementById('src-meta').textContent)}catch(e){}
+var db=null, dirty=false, saving=false;
+function say(t){st.textContent=t}
+function lockMarkers(){doc.querySelectorAll('[data-src],.meta,.by,.chk-h').forEach(function(el){el.setAttribute('contenteditable','false')})}
+lockMarkers();
+
+// 화면 → 원고 글자 (원고작성규칙 표시 형식)
+function inline(node,inB){
+  var out='';
+  node.childNodes.forEach(function(n){
+    if(n.nodeType===3){out+=n.nodeValue;return}
+    if(n.nodeType!==1)return;
+    var t=n.tagName;
+    if(t==='BR'){out+='\n';return}
+    if(t==='B'||t==='STRONG'){var inner=inline(n,true);if(inB||!inner.trim()){out+=inner;return}var m=inner.match(/^(\s*)([\s\S]*?)(\s*)$/);out+=m[1]+'[강조]'+m[2]+'[/강조]'+m[3];return}
+    if(t==='SPAN'&&/font-weight:\s*(normal|400)/.test(n.getAttribute('style')||'')){out+=inline(n,false);return}
+    if(t==='DIV'||t==='P'){out+='\n'+inline(n,inB)+'\n';return}
+    out+=inline(n,inB);
+  });
+  return out;
+}
+function textLines(el){
+  return inline(el,false).replace(/ /g,' ').split('\n').map(function(x){return x.replace(/\s+$/,'').replace(/^\s+/,'')})
+    .join('\n').replace(/\[\/강조\]\[강조\]/g,'').replace(/\n{3,}/g,'\n\n').trim();
+}
+function serialize(){
+  var blocks=[];
+  function walk(parent){
+    parent.childNodes.forEach(function(n){
+      if(n.nodeType===3){if(n.nodeValue.trim())blocks.push(n.nodeValue.trim());return}
+      if(n.nodeType!==1)return;
+      if(n.matches('.meta,.by,h1,script,.chk-h'))return;
+      if(n.hasAttribute('data-src')){blocks.push({t:n.getAttribute('data-src'),tight:n.getAttribute('data-tight')==='1'});return}
+      if(n.tagName==='H2'){var h=n.textContent.trim();if(h)blocks.push({t:'■ '+h,h2:true});return}
+      if(n.tagName==='BLOCKQUOTE'){
+        var q=['[도입 따옴표]'];
+        n.childNodes.forEach(function(c){if(c.nodeType!==1)return;if(c.classList.contains('sp')){q.push('');return}var t=textLines(c);if(t)q.push(t)});
+        q.push('[/도입 따옴표]');blocks.push(q.join('\n').replace(/\n{3,}/g,'\n\n'));return}
+      if(n.classList.contains('chk')){blocks.push('[확인: '+(n.getAttribute('data-memo')||'')+']');walk(n);blocks.push('[/확인]');return}
+      var t=textLines(n); if(t)blocks.push(t);
+    });
+  }
+  walk(doc);
+  var head=['제목: '+doc.querySelector('h1').textContent.trim()];
+  Object.keys(META).forEach(function(k){head.push(k+': '+META[k])});
+  var body=blocks.map(function(b,i){var pv=blocks[i-1];return (i?((b.tight||(pv&&pv.h2))?'\n':'\n\n'):'')+(b.t||b)}).join('').replace(/\n\n(\[\/확인\])/g,'\n$1').replace(/(\[확인:[^\n]*\])\n\n/g,'$1\n');
+  return head.join('\n')+'\n\n'+body+'\n\n[본문 끝]\n';
+}
+
+function setEditing(on){
+  document.body.classList.toggle('editing',on);
+  doc.contentEditable=on?'true':'false';
+  bEdit.hidden=on; [bEm,bBr,bSave,bDrop].forEach(function(b){b.hidden=!on});
+  if(on){try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){} say(db?'고친 뒤 「저장」을 누르세요.':'저장 기능을 못 불러왔어요. 「저장」을 누르면 수정본이 복사돼요.')}
+}
+bEdit.addEventListener('click',function(){setEditing(true);doc.focus()});
+bEm.addEventListener('mousedown',function(e){e.preventDefault()});
+bBr.addEventListener('mousedown',function(e){e.preventDefault()});
+bEm.addEventListener('click',function(){document.execCommand('bold');dirty=true});
+bBr.addEventListener('click',function(){document.execCommand('insertLineBreak');dirty=true});
+doc.addEventListener('input',function(){dirty=true;if(!saving)say('고친 내용이 있어요. 「저장」을 눌러 주세요.')});
+doc.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.shiftKey){e.preventDefault();document.execCommand('insertLineBreak')}});
+bDrop.addEventListener('click',function(){if(!dirty||confirm('저장하지 않은 수정을 버리고 처음 상태로 돌아갈까요?'))location.reload()});
+window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
+
+bSave.addEventListener('click',async function(){
+  if(saving)return;
+  var text=serialize();
+  if(!db){
+    try{await navigator.clipboard.writeText(text);say('수정본을 복사했어요. Claude 대화창에 붙여 넣어 주세요.');dirty=false}
+    catch(e){say('복사하지 못했어요. 다시 눌러 주세요.')}
+    return;
+  }
+  saving=true;bSave.disabled=true;say('저장하는 중…');
+  try{
+    var now=new Date().toISOString();
+    await db.doc('edits/latest').set({build:BUILD,savedAt:now,text:text,html:doc.innerHTML});
+    dirty=false;say('저장했어요 ('+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+'). Claude에게 「수정본 저장했어」라고 알려 주세요.');
+  }catch(e){say('저장하지 못했어요. 편집 권한이 있는지 확인하고 다시 눌러 주세요.')}
+  saving=false;bSave.disabled=false;
+});
+
+// 저장해 둔 수정본이 있으면 (이 판 기준) 불러오기
+function restore(html){
+  function apply(clean){doc.innerHTML=clean;lockMarkers();say('저장해 둔 수정본을 불러왔어요.')}
+  if(window.DOMPurify){apply(DOMPurify.sanitize(html,{FORBID_TAGS:['style','form','input','textarea','select','button','script','iframe','object','embed'],FORBID_ATTR:['style'],ADD_ATTR:['contenteditable']}));return}
+  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js';
+  s.onload=function(){restore(html)};s.onerror=function(){say('저장된 수정본이 있지만 불러오지 못했어요. Claude가 반영하면 새 판으로 보여요.')};
+  document.head.appendChild(s);
+}
+(async function(){
+  var timer=setTimeout(function(){if(!db)say('')},10000);
+  try{
+    db=window.claude&&claude.use?await claude.use('db'):null;
+    if(!db){say('');return}
+    var snap=await db.doc('edits/latest').get();
+    if(snap.exists){var d=snap.data(); if(d.build===BUILD&&d.html&&!dirty)restore(d.html)}
+  }catch(e){}
+  clearTimeout(timer);
+})();
+})();
+</script>
 <div class="foot">발행 전 검토용 · 사진은 실제 블로그에도 같은 순서로 들어갑니다.</div>
 
 </body></html>

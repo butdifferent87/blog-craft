@@ -10,14 +10,14 @@ description: 키워드 하나로 네이버 블로그 글을 끝까지 뽑는 스
   Do NOT use for:  유튜브 대본(→ youtube-craft), 쓰레드(→ threads-writer),
   한국어→일본어 번역(→ translate-ko-ja), 고객 조사만 단독(→ painpoint-research),
   대표 목소리 추출(→ brand-voice-builder).
-version: 1.11.0
+version: 1.12.0
 user-invocable: true
 disable-model-invocation: false
 allowed-tools: Read, Write, Edit, Glob, Grep, AskUserQuestion, WebSearch, Task
 argument-hint: "[키워드 또는 주제] (없으면 물어봄)"
 metadata:
   author: 이토록 멋진 마케팅
-  version: 1.11.0
+  version: 1.12.0
   category: content
   tags: [blog, naver, copywriting, hook, painpoint]
 ---
@@ -311,6 +311,7 @@ Phase 8. 발행 준비  →  🔴 PUBLISH_PREP.md를 직접 열고 진행 (병�
 |---|---|---|
 | 1.10.0 | 2026-12-16 | 어사이드 입력 프롬프트 틀을 스킬로 옮김(오너 지시): ASIDE_PROMPT.md 하나를 모든 병원이 같이 씀. 병원마다 다른 칸(이름·블로그 주소·강조색)만 병원 파일에서. |
 | 1.9.0 | 2026-12-16 | 발행 준비에 `사진+지시문` 추가(오너 지시): 원장님이 직접 쓰고 어사이드로 올릴 때 — 사진 → 어사이드 지시문, 컨펌 페이지 없음. |
+| 1.12.0 | 2026-12-18 | 컨펌 페이지에 「수정하기」(오너 요청): 페이지에서 바로 고치고 저장 — 강조 켜고 끄기, Shift+엔터 = 빈 줄 없는 줄 바꿈. 저장본은 db `edits/latest`(text = 원고 형식 그대로), db 없으면 클립보드. 절차는 PUBLISH_PREP 2-3. |
 | 1.11.0 | 2026-12-17 | 오너 「심각한 사고」 2건 재발 방지: ① 키워드 단계 신설 — 창고 조회 + naver_volume 실측 표 → 대표 선택 전 제목 금지, 창고·실측 도구 있으면 추정 금지. COPY_METHOD 출력에 키워드 검색량 줄. ② 글 시작은 병원 원고작성규칙 도입 틀 우선(예: 환자 말 따옴표 먼저). build.py가 규칙에 `[도입 따옴표]`가 있는데 원고가 그걸로 시작 안 하면 멈춤. 검수표 바닥 FAIL 2개 추가. |
 | 1.8.0 | 2026-12-15 | 지도 반영을 대표가 매번 검사하던 문제 해결(오너 지시): 타깃 고른 직후 「재료표」(성실지 원문 8~12개, 번호 포함)를 먼저 보여 주고 모든 재료를 거기서만 가져옴. 제목·글 시작·본문 섹션마다 근거 줄(`[근거: …]`). 컨펌 도구 build.py가 근거 없는 섹션이 있으면 페이지를 만들지 않고 멈춤. 한 편 = 한 세션 권장. |
 | 1.7.0 | 2026-12-10 | 다른 병원도 스킬만으로 시작 가능하게(오너 지시): HOSPITAL_START.md + templates/(_sources·원고작성규칙·키워드목록, 배포판엔 병원공통_글쓰기기준 포함). 업데이트 확인 UPDATE.md. |
