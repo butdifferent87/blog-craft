@@ -65,14 +65,23 @@ body.editing .wrap{outline:2px dashed var(--line);outline-offset:-6px}
 body.editing [contenteditable="false"]{opacity:.85}
 .wrap:focus{outline:none}
 .foot{padding-bottom:120px}
+/* 임시저장 불러오기 알림 (2026-12-21: 수정 중 재게시로 고친 내용이 날아간 사고) */
+.draft{position:fixed;left:0;right:0;top:0;z-index:30;background:var(--note);border-bottom:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.08);padding:12px max(16px,env(safe-area-inset-left,0px))}
+.draft .in{max-width:640px;margin:0 auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px;line-height:1.5;color:var(--ink)}
+.draft .in span{flex:1 1 220px}
+.draft button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.draft button.pri{background:var(--navy);color:var(--paper);border-color:var(--navy)}
+/* 선택 위 강조 버튼 (2026-12-19 오너: 모바일에서 강조 넣고 빼기 쉽게) */
+.pop{position:absolute;z-index:20;font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--navy);color:var(--paper);box-shadow:0 4px 14px rgba(0,0,0,.2);white-space:nowrap;-webkit-user-select:none;user-select:none;touch-action:manipulation;cursor:pointer}
 </style>
-<div class="note"><div class="in"><b>원장님 검토용 미리보기입니다.</b> 아직 발행 전 원고이고, 실제 네이버 블로그에 올라갈 모습과 순서를 그대로 옮겼어요. 노란 상자는 원장님 확인이 필요한 부분이에요. 아래 「수정하기」를 누르면 글을 바로 고칠 수 있어요 — 엔터는 새 문단, 「줄 바꾸기」는 빈 줄 없이 줄만 바꿔요. 글자를 고르고 「강조」를 누르면 파란 굵은 글씨가 되고, 다시 누르면 풀려요.</div></div>
+<div class="note"><div class="in"><b>원장님 검토용 미리보기입니다.</b> 아직 발행 전 원고이고, 실제 네이버 블로그에 올라갈 모습과 순서를 그대로 옮겼어요. 노란 상자는 원장님 확인이 필요한 부분이에요. 아래 「수정하기」를 누르면 글을 바로 고칠 수 있어요 — 엔터는 새 문단, 「줄 바꾸기」는 빈 줄 없이 줄만 바꿔요. 문장을 한 번 누르면 바로 위에 「이 문장 강조」 버튼이 떠요. 이미 강조된 문장을 누르면 「강조 풀기」가 떠요. 글자를 직접 골라도 「강조」 버튼이 떠요.</div></div>
 <article class="wrap" id="doc">
 <div class="meta">__CATEGORY__</div>
 <h1>__TITLE__</h1>
 <div class="by"><b>__BY__</b><span>· 발행 전 초안</span></div>
 __BODY__
 </article>
+<div class="draft" id="draft" hidden><div class="in"><span id="draft-t"></span><button id="d-load" class="pri" type="button">불러오기</button><button id="d-drop" type="button">버리기</button></div></div>
 <div class="bar" id="bar"><div class="in">
 <button id="b-edit" class="pri" type="button">수정하기</button>
 <button id="b-em" type="button" hidden>강조</button>
@@ -92,6 +101,19 @@ var db=null, dirty=false, saving=false;
 function say(t){st.textContent=t}
 function lockMarkers(){doc.querySelectorAll('[data-src],.meta,.by,.chk-h').forEach(function(el){el.setAttribute('contenteditable','false')})}
 lockMarkers();
+
+// 임시저장 (2026-12-21) — 「저장」 전에도 고친 내용을 이 기기(브라우저)와 db 두 곳에 계속 남긴다.
+// 새 판이 올라와도 지우지 않는다. 지우는 때: 「저장」 성공, 「버리기」, 「고친 것 버리기」.
+var ORIG_TITLE=(doc.querySelector('h1')||{}).textContent||'';
+var DKEY='bc-draft:'+ORIG_TITLE, LS=null;
+try{LS=window.localStorage;LS.setItem('bc-probe','1');LS.removeItem('bc-probe')}catch(e){LS=null}
+var draftT=null, dbDraftAt=0;
+function draftRec(){return {build:BUILD,title:ORIG_TITLE,at:new Date().toISOString(),html:doc.innerHTML}}
+function saveDraftLocal(){if(!dirty||!LS)return;try{LS.setItem(DKEY,JSON.stringify(draftRec()))}catch(e){}}
+function saveDraftDb(){if(!dirty||!db)return;var t=Date.now();if(t-dbDraftAt<15000)return;dbDraftAt=t;try{db.doc('edits/draft').set(draftRec())}catch(e){}}
+function touchDraft(){clearTimeout(draftT);draftT=setTimeout(function(){saveDraftLocal();saveDraftDb()},800)}
+setInterval(function(){saveDraftLocal();saveDraftDb()},5000);
+function clearDraft(){try{LS&&LS.removeItem(DKEY)}catch(e){} try{db&&db.doc('edits/draft').set({title:ORIG_TITLE,at:new Date().toISOString(),html:''})}catch(e){}}
 
 // 화면 → 원고 글자 (원고작성규칙 표시 형식)
 function inline(node,inB){
@@ -145,12 +167,76 @@ function setEditing(on){
 bEdit.addEventListener('click',function(){setEditing(true);doc.focus()});
 bEm.addEventListener('mousedown',function(e){e.preventDefault()});
 bBr.addEventListener('mousedown',function(e){e.preventDefault()});
-bEm.addEventListener('click',function(){document.execCommand('bold');dirty=true});
-bBr.addEventListener('click',function(){document.execCommand('insertLineBreak');dirty=true});
-doc.addEventListener('input',function(){dirty=true;if(!saving)say('고친 내용이 있어요. 「저장」을 눌러 주세요.')});
+bEm.addEventListener('click',function(){document.execCommand('bold');dirty=true;touchDraft()});
+bBr.addEventListener('click',function(){document.execCommand('insertLineBreak');dirty=true;touchDraft()});
+// 선택 위 강조 버튼 — 문장을 누르면 「이 문장 강조」, 강조된 곳을 누르면 「강조 풀기」, 글자를 고르면 「강조」
+var pop=document.createElement('button');pop.type='button';pop.className='pop';pop.hidden=true;document.body.appendChild(pop);
+var popMode=null,popTarget=null,popT=null;
+function emOf(n){while(n&&n!==doc){if(n.nodeType===1&&(n.tagName==='B'||n.tagName==='STRONG'))return n;n=n.parentNode}return null}
+function elOf(n){return n&&n.nodeType===3?n.parentNode:n}
+function blockOf(n){var el=elOf(n);if(!el||!doc.contains(el)||el.closest('[contenteditable="false"]'))return null;var b=el.closest('p,li,h2');return b&&doc.contains(b)?b:null}
+function hidePop(){pop.hidden=true;popMode=null;popTarget=null}
+function placePop(rect){
+  pop.hidden=false;
+  var sx=window.scrollX,sy=window.scrollY,top=sy+rect.top-pop.offsetHeight-10;
+  if(rect.top-pop.offsetHeight-10<8)top=sy+rect.bottom+10;
+  var left=sx+rect.left+rect.width/2-pop.offsetWidth/2;
+  left=Math.max(sx+8,Math.min(left,sx+document.documentElement.clientWidth-pop.offsetWidth-8));
+  pop.style.top=top+'px';pop.style.left=left+'px';
+}
+function updatePop(){
+  if(!document.body.classList.contains('editing'))return hidePop();
+  var sel=getSelection();if(!sel.rangeCount)return hidePop();
+  var r=sel.getRangeAt(0);
+  if(!blockOf(r.startContainer)||!blockOf(r.endContainer))return hidePop();
+  var rect;
+  if(r.collapsed){
+    var b=emOf(r.startContainer);
+    if(b){popMode='unwrap';popTarget=b;pop.textContent='강조 풀기';rect=b.getBoundingClientRect()}
+    else{popMode='sentence';pop.textContent='이 문장 강조';var rs=r.getClientRects?r.getClientRects():[];rect=rs.length?rs[0]:elOf(r.startContainer).getBoundingClientRect()}
+  }else{
+    popMode='bold';pop.textContent=(emOf(r.startContainer)&&emOf(r.endContainer))?'강조 풀기':'강조';rect=r.getBoundingClientRect?r.getBoundingClientRect():elOf(r.startContainer).getBoundingClientRect();
+  }
+  placePop(rect);
+}
+function selectSentence(){
+  var sel=getSelection(),r=sel.getRangeAt(0),blk=blockOf(r.startContainer);if(!blk)return false;
+  var segs=[],txt='',w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT),n;
+  while((n=w.nextNode())){if(n.nodeType===3){segs.push({n:n,s:txt.length});txt+=n.data}else if(n.tagName==='BR'){txt+='\n'}}
+  if(!segs.length)return false;
+  var pos=txt.length,sc=r.startContainer;
+  if(sc.nodeType===3){for(var k=0;k<segs.length;k++)if(segs[k].n===sc){pos=segs[k].s+r.startOffset;break}}
+  else{var after=sc.childNodes[r.startOffset];for(var k2=0;k2<segs.length;k2++){if(after&&(after===segs[k2].n||after.contains(segs[k2].n))){pos=segs[k2].s;break}}}
+  var END=/[.?!。\n]/,p=pos;
+  if(p>0&&/[.?!。]/.test(txt[p-1])&&(p>=txt.length||/[\s\n]/.test(txt[p])))p--;
+  var i=p;while(i>0&&!END.test(txt[i-1]))i--;
+  while(i<txt.length&&/\s/.test(txt[i]))i++;
+  var j=p;while(j<txt.length&&!END.test(txt[j]))j++;
+  if(j<txt.length&&txt[j]!=='\n')j++;
+  while(j<txt.length&&/["'”’」』)]/.test(txt[j]))j++;
+  while(j>i&&/\s/.test(txt[j-1]))j--;
+  if(i>=j)return false;
+  function at(g,isEnd){for(var q=0;q<segs.length;q++){var a=segs[q].s,z=a+segs[q].n.data.length;if(isEnd?(g>a&&g<=z):(g>=a&&g<z))return [segs[q].n,g-a]}var L=segs[segs.length-1];return [L.n,L.n.data.length]}
+  var A=at(i,false),Z=at(j,true),nr=document.createRange();nr.setStart(A[0],A[1]);nr.setEnd(Z[0],Z[1]);
+  sel.removeAllRanges();sel.addRange(nr);return true;
+}
+function popAct(e){
+  e.preventDefault();e.stopPropagation();
+  var m=popMode;if(!m)return;
+  if(m==='bold'){document.execCommand('bold')}
+  else if(m==='unwrap'&&popTarget&&popTarget.parentNode){var b=popTarget,pa=b.parentNode;while(b.firstChild)pa.insertBefore(b.firstChild,b);pa.removeChild(b);pa.normalize()}
+  else if(m==='sentence'){if(selectSentence()){document.execCommand('bold');try{getSelection().collapseToEnd()}catch(x){}}}
+  dirty=true;touchDraft();if(!saving)say('고친 내용이 있어요. 「저장」을 눌러 주세요.');
+  hidePop();setTimeout(updatePop,60);
+}
+pop.addEventListener('touchstart',popAct,{passive:false});
+pop.addEventListener('mousedown',popAct);
+document.addEventListener('selectionchange',function(){clearTimeout(popT);popT=setTimeout(updatePop,150)});
+window.addEventListener('resize',function(){if(!pop.hidden)updatePop()});
+doc.addEventListener('input',function(){dirty=true;touchDraft();if(!saving)say('고친 내용이 있어요. 「저장」을 눌러 주세요.')});
 doc.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.shiftKey){e.preventDefault();document.execCommand('insertLineBreak')}});
-bDrop.addEventListener('click',function(){if(!dirty||confirm('저장하지 않은 수정을 버리고 처음 상태로 돌아갈까요?'))location.reload()});
-window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
+bDrop.addEventListener('click',function(){if(!dirty||confirm('저장하지 않은 수정을 버리고 처음 상태로 돌아갈까요?')){dirty=false;clearDraft();location.reload()}});
+window.addEventListener('beforeunload',function(e){if(dirty){saveDraftLocal();e.preventDefault();e.returnValue=''}});
 
 bSave.addEventListener('click',async function(){
   if(saving)return;
@@ -164,29 +250,46 @@ bSave.addEventListener('click',async function(){
   try{
     var now=new Date().toISOString();
     await db.doc('edits/latest').set({build:BUILD,savedAt:now,text:text,html:doc.innerHTML});
-    dirty=false;say('저장했어요 ('+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+'). Claude에게 「수정본 저장했어」라고 알려 주세요.');
+    dirty=false;clearDraft();say('저장했어요 ('+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+'). Claude에게 「수정본 저장했어」라고 알려 주세요.');
   }catch(e){say('저장하지 못했어요. 편집 권한이 있는지 확인하고 다시 눌러 주세요.')}
   saving=false;bSave.disabled=false;
 });
 
 // 저장해 둔 수정본이 있으면 (이 판 기준) 불러오기
-function restore(html){
-  function apply(clean){doc.innerHTML=clean;lockMarkers();say('저장해 둔 수정본을 불러왔어요.')}
+function restore(html,after){
+  function apply(clean){doc.innerHTML=clean;lockMarkers();if(after)after();else say('저장해 둔 수정본을 불러왔어요.')}
   if(window.DOMPurify){apply(DOMPurify.sanitize(html,{FORBID_TAGS:['style','form','input','textarea','select','button','script','iframe','object','embed'],FORBID_ATTR:['style'],ADD_ATTR:['contenteditable']}));return}
   var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js';
-  s.onload=function(){restore(html)};s.onerror=function(){say('저장된 수정본이 있지만 불러오지 못했어요. Claude가 반영하면 새 판으로 보여요.')};
+  s.onload=function(){restore(html,after)};s.onerror=function(){say('저장된 수정본이 있지만 불러오지 못했어요. Claude가 반영하면 새 판으로 보여요.')};
   document.head.appendChild(s);
 }
 (async function(){
   var timer=setTimeout(function(){if(!db)say('')},10000);
   try{
     db=window.claude&&claude.use?await claude.use('db'):null;
-    if(!db){say('');return}
+    if(!db){say('');clearTimeout(timer);offerDraft();return}
     var snap=await db.doc('edits/latest').get();
     if(snap.exists){var d=snap.data(); if(d.build===BUILD&&d.html&&!dirty)restore(d.html)}
   }catch(e){}
   clearTimeout(timer);
+  offerDraft();
 })();
+
+// 저장 안 한 수정이 남아 있으면 묻기 (이 기기 것과 db 것 중 새것)
+async function offerDraft(){
+  var cands=[];
+  try{var l=LS&&LS.getItem(DKEY);if(l)cands.push(JSON.parse(l))}catch(e){}
+  try{if(db){var sn=await db.doc('edits/draft').get();if(sn.exists)cands.push(sn.data())}}catch(e){}
+  cands=cands.filter(function(c){return c&&c.html&&c.title===ORIG_TITLE&&c.html!==doc.innerHTML});
+  if(!cands.length||dirty)return;
+  cands.sort(function(a,b){return a.at<b.at?1:-1});
+  var c=cands[0], box=document.getElementById('draft');
+  var when=new Date(c.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  document.getElementById('draft-t').textContent='저장 안 한 수정이 있어요 ('+when+')'+(c.build!==BUILD?' — 페이지가 새로 바뀌기 전에 고치던 것이에요':'')+'. 불러올까요?';
+  box.hidden=false;
+  document.getElementById('d-load').onclick=function(){box.hidden=true;restore(c.html,function(){setEditing(true);dirty=true;touchDraft();say('저장 안 했던 수정을 불러왔어요. 확인하고 「저장」을 눌러 주세요.')})};
+  document.getElementById('d-drop').onclick=function(){if(confirm('저장 안 한 수정을 지울까요? 되돌릴 수 없어요.')){box.hidden=true;clearDraft()}};
+}
 })();
 </script>
 <div class="foot">발행 전 검토용 · 사진은 실제 블로그에도 같은 순서로 들어갑니다.</div>

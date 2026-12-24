@@ -10,7 +10,7 @@
   제목: / 카테고리: / 태그 후보: / 영상: / 대본 기반 여부:   (머리 정보 — 제목·카테고리만 화면에)
   [도입 따옴표] … [/도입 따옴표]                         → 가운데 따옴표 상자
   ■ 소제목                                              → 소제목
-  [사진 _NN] / [사진 _NN | 설명: 캡션]                    → 사진폴더의 *_NN.jpg (+ 사진 아래 캡션)
+  [사진 _NN] / [사진 _NN | 설명: 캡션]                    → 사진폴더의 *_NN.jpg 또는 *_NN.gif (+ 사진 아래 캡션)
   [원장님 사진]                                          → 첫 번째 = 원장님_프로필.jpg, 두 번째 = 원장님_마무리.jpg (없으면 프로필)
   [소개박스: 이름]                                       → --rules 파일의 「[소개박스: 이름]」 바로 아래 ``` 블록
   [그림: 설명 / URL]                                     → 점선 빈칸 (그림 자리)
@@ -97,6 +97,21 @@ def main():
     os.makedirs(os.path.join(a.out, "img"), exist_ok=True)
 
     meta, body, para, warn = {}, [], [], []
+    # 강조는 한 번에 한 문장까지 (2026-12-19 오너: 두 문장 연속 강조 안 함)
+    _prev_em = None
+    for _n, _l in enumerate(src, 1):
+        for _m in re.finditer(r"\[강조\](.*?)\[/강조\]", _l):
+            if len(re.findall(r"[.?!](?=\s|$)", _m.group(1).strip())) >= 2:
+                warn.append(f"{_n}번째 줄 — 강조 안에 두 문장: 「{_m.group(1)[:30]}…」 한 문장으로 합치거나 한 문장만 강조")
+        if re.search(r"\[/강조\][^\[]{0,3}\[강조\]", _l):
+            warn.append(f"{_n}번째 줄 — 강조 문장 바로 다음 문장도 강조")
+        _s = _l.strip()
+        if not _s:
+            continue
+        _full = _s.startswith("[강조]") and _s.endswith("[/강조]") and _s.count("[강조]") == 1
+        if _full and _prev_em:
+            warn.append(f"{_prev_em}·{_n}번째 줄 — 강조 문장이 두 줄 연속")
+        _prev_em = _n if _full else (None if not _s.startswith("[") else _prev_em if not _s.startswith(("[근거", "[사진")) else None)
     doc_n = 0
     in_quote = False
     pending_lk = None
@@ -161,7 +176,7 @@ def main():
         m = re.match(r"^\[사진 _(\d+)(?:\s*\|\s*설명:\s*(.*?))?\]$", s)
         if m:
             flush()
-            hits = sorted(glob.glob(os.path.join(a.photos, f"*_{m.group(1)}.jpg")))
+            hits = sorted(glob.glob(os.path.join(a.photos, f"*_{m.group(1)}.jpg")) + glob.glob(os.path.join(a.photos, f"*_{m.group(1)}.gif")))  # GIF도 (2026-12-19)
             if hits:
                 body.append(photo(hits[0], cap=(m.group(2) or "").strip(), src=s))
             else:

@@ -10,14 +10,14 @@ description: 키워드 하나로 네이버 블로그 글을 끝까지 뽑는 스
   Do NOT use for:  유튜브 대본(→ youtube-craft), 쓰레드(→ threads-writer),
   한국어→일본어 번역(→ translate-ko-ja), 고객 조사만 단독(→ painpoint-research),
   대표 목소리 추출(→ brand-voice-builder).
-version: 1.12.0
+version: 1.13.2
 user-invocable: true
 disable-model-invocation: false
 allowed-tools: Read, Write, Edit, Glob, Grep, AskUserQuestion, WebSearch, Task
 argument-hint: "[키워드 또는 주제] (없으면 물어봄)"
 metadata:
   author: 이토록 멋진 마케팅
-  version: 1.12.0
+  version: 1.13.2
   category: content
   tags: [blog, naver, copywriting, hook, painpoint]
 ---
@@ -55,7 +55,7 @@ metadata:
 | [UPDATE.md](UPDATE.md) | 깃허브 설치본의 새 버전 확인·받기 (하루 1번, 대표 승인 후) | Phase 0 |
 | [KEYWORD_ADD.md](KEYWORD_ADD.md) | 대표가 목록에 없는 키워드를 줄 때: 중복 확인 → 키워드마스터 실측(크롬 확장 있을 때) or 측정 대기 → 목록·정본에_올릴_키워드에 한 줄 | 🔴 C1 전(새 키워드 받은 즉시) |
 | [ASIDE_PROMPT.md](ASIDE_PROMPT.md) | 어사이드 입력 프롬프트 틀 (모든 병원 공용, 병원 이름·블로그 주소·강조색만 병원 파일에서) | Phase 8 §3 |
-| [PUBLISH_PREP.md](PUBLISH_PREP.md) | 발행 준비: 사진(Unsplash·원장님 사진 창고)·컨펌 페이지(tools/confirm_page)·어사이드 지시문. 병원 `_sources.md`의 `발행 준비:` 값으로 켜고 끔 | Phase 8 (원고 OK 뒤) |
+| [PUBLISH_PREP.md](PUBLISH_PREP.md) | 발행 준비: 사진(Unsplash·원장님 사진 창고·유튜브 GIF tools/gif)·컨펌 페이지(tools/confirm_page)·어사이드 지시문. 병원 `_sources.md`의 `발행 준비:` 값으로 켜고 끔 | Phase 8 (원고 OK 뒤) |
 
 ## 데이터 위치 (설정 가능)
 
@@ -129,7 +129,7 @@ metadata:
   A3. 타깃 추론→확인  A4. 키워드 역산(제목 왼쪽)  A5. 제목 후보(COPY_METHOD) → 🔴 선택
 
 [B 막힘형 / 신규 기본] "뭐 쓰지" or 첫 글
-  B1. painpoints + 발행기록 빈틈 스캔
+  B1. painpoints + 발행기록 빈틈 스캔 (병원 키워드 후보를 같이 볼 때도 아래 🔴 키워드 단계의 뷰 `blog_keyword_candidates`만 쓴다)
   B2. 🔴 **주제 10개 + 결별 그룹핑**(꾸준함/통증/효과/선택 등) 제시 → 🔴 대표 선택
        (고른 것 빼고 나머지 = 글감 큐 저장. 주제는 plain, 제목화는 다음 단계)
   B3. 타깃 카드(§4.5) → 🔴 선택  B4. 🔴 키워드 단계(아래) → 🔴 선택 → 제목 후보(COPY_METHOD) → 🔴 선택
@@ -150,7 +150,9 @@ metadata:
 
 🔴 키워드 단계 (재료표 다음, 제목 후보보다 먼저 — A·B·C 모든 경로)
   ├ 왜: 2026-12-17 한 한의원 두통 글에서 추정 키워드로 제목 6개를 먼저 만들었다(오너 「심각한 사고」). 키워드는 제목 맨 앞이자 검색 노출의 출발점
-  ├ 병원 `_sources.md`의 `키워드 정본:`이 컨펌 DB면 → blog_keywords에서 이 질환 키워드부터 조회 (keyword-miner STORE_GUIDE 「컨펌 DB 쓰는 법」)
+  ├ 병원 `_sources.md`의 `키워드 정본:`이 컨펌 DB면 → 🔴 뷰 `blog_keyword_candidates`(`where channel='병원명'`)에서만 이 질환 키워드부터 조회. 표 `blog_keywords` 직접 조회 금지
+  │   왜: 거르는 기준(검색량 범위·「혼자 해결」형 제외·질환명 필수·이미 쓴 것 제외)은 그 뷰에만 있다. 표를 직접 보면 오너가 여러 번 뺀 「○○ 자연치유」가 또 나온다(2026-12-20)
+  │   명령: keyword-miner STORE_GUIDE 「컨펌 DB 쓰는 법」 + 「Phase B 추천」의 조회문
   ├ `키워드 정본:`이 목록 파일이면 → `_sources.md`의 `키워드:` 파일(예: 키워드목록.tsv)에서 이 질환 키워드부터 찾는다
   ├ 후보 5~15개를 `python3 ~/.claude/scripts/naver_volume.py "키워드"`로 실측 → 표로 보여 준다
   │   칸: 키워드 / PC / 모바일 / 이 글과 맞는 정도. 10·10 = 검색 거의 없음
@@ -311,6 +313,11 @@ Phase 8. 발행 준비  →  🔴 PUBLISH_PREP.md를 직접 열고 진행 (병�
 |---|---|---|
 | 1.10.0 | 2026-12-16 | 어사이드 입력 프롬프트 틀을 스킬로 옮김(오너 지시): ASIDE_PROMPT.md 하나를 모든 병원이 같이 씀. 병원마다 다른 칸(이름·블로그 주소·강조색)만 병원 파일에서. |
 | 1.9.0 | 2026-12-16 | 발행 준비에 `사진+지시문` 추가(오너 지시): 원장님이 직접 쓰고 어사이드로 올릴 때 — 사진 → 어사이드 지시문, 컨펌 페이지 없음. |
+| 1.13.1 | 2026-12-21 | PUBLISH_PREP 1-4: 맞는 영상 있으면 GIF 3개(병원 규칙 우선)·사진 자리 하나 차지·사진 바로 위아래 금지·없으면 사진만 (오너 결정). |
+| 1.13.2 | 2026-12-21 | GIF 색 설정을 오너 12-19 최종으로: hqdn3d 잡티 줄이기 + 디더링 끔(dither=none·diff_mode=rectangle). sierra 디더링이 입술·피부 색을 탁하게 만든 문제. 출처.txt 설정 문구도 같이. |
+| 1.13.0 | 2026-12-21 | GIF 도구 `tools/gif/clip_gif.py`(채널 목록→장면 모음→구간 1초→자막 띠 덮기/자르기→256색 GIF+확인 이미지+출처.txt), 절차 PUBLISH_PREP 1-4. 컨펌 페이지 수정 중 자동 임시저장(브라우저+db `edits/draft`, 새 판에서도 「불러올까요?」) + 재게시 전 「고치는 중이세요?」 묻기(PUBLISH_PREP 2-3) — 수정 중 재게시로 고친 내용이 날아간 사고. |
+| 1.12.2 | 2026-12-20 | 키워드 단계·B1: 컨펌 DB 병원은 뷰 `blog_keyword_candidates`(channel=병원명)에서만 후보 조회, 표 `blog_keywords` 직접 조회 금지 — 표를 직접 봐서 오너가 뺀 「혼자 해결」형이 또 추천됨. |
+| 1.12.1 | 2026-12-19 | 컨펌 페이지 「수정하기」에 떠다니는 강조 버튼(문장 누르면 「이 문장 강조」/「강조 풀기」, 글자 고르면 「강조」) — 모바일용. build.py가 「강조 안 두 문장」·「강조 다음 문장도 강조」·「강조 줄 연속」을 ⚠️ 경고(페이지는 만들어짐). |
 | 1.12.0 | 2026-12-18 | 컨펌 페이지에 「수정하기」(오너 요청): 페이지에서 바로 고치고 저장 — 강조 켜고 끄기, Shift+엔터 = 빈 줄 없는 줄 바꿈. 저장본은 db `edits/latest`(text = 원고 형식 그대로), db 없으면 클립보드. 절차는 PUBLISH_PREP 2-3. |
 | 1.11.0 | 2026-12-17 | 오너 「심각한 사고」 2건 재발 방지: ① 키워드 단계 신설 — 창고 조회 + naver_volume 실측 표 → 대표 선택 전 제목 금지, 창고·실측 도구 있으면 추정 금지. COPY_METHOD 출력에 키워드 검색량 줄. ② 글 시작은 병원 원고작성규칙 도입 틀 우선(예: 환자 말 따옴표 먼저). build.py가 규칙에 `[도입 따옴표]`가 있는데 원고가 그걸로 시작 안 하면 멈춤. 검수표 바닥 FAIL 2개 추가. |
 | 1.8.0 | 2026-12-15 | 지도 반영을 대표가 매번 검사하던 문제 해결(오너 지시): 타깃 고른 직후 「재료표」(성실지 원문 8~12개, 번호 포함)를 먼저 보여 주고 모든 재료를 거기서만 가져옴. 제목·글 시작·본문 섹션마다 근거 줄(`[근거: …]`). 컨펌 도구 build.py가 근거 없는 섹션이 있으면 페이지를 만들지 않고 멈춤. 한 편 = 한 세션 권장. |
